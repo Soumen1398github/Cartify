@@ -20,7 +20,7 @@ import { Fragment, useEffect, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 
 const initialFormData = {
-  image: null,
+  image: "",
   title: "",
   description: "",
   category: "",
@@ -47,36 +47,36 @@ function AdminProducts() {
   function onSubmit(event) {
     event.preventDefault();
 
+    if (imageLoadingState) {
+      toast({ title: "Please wait for image upload to finish" });
+      return;
+    }
+
+    const payloadData = {
+      ...formData,
+      image: uploadedImageUrl || formData.image,
+    };
+
     currentEditedId !== null
       ? dispatch(
-          editProduct({
-            id: currentEditedId,
-            formData,
-          })
+          editProduct({ id: currentEditedId, formData: payloadData })
         ).then((data) => {
-          console.log(data, "edit");
-
           if (data?.payload?.success) {
             dispatch(fetchAllProducts());
             setFormData(initialFormData);
             setOpenCreateProductsDialog(false);
             setCurrentEditedId(null);
+            toast({ title: "Product updated successfully" });
           }
         })
-      : dispatch(
-          addNewProduct({
-            ...formData,
-            image: uploadedImageUrl,
-          })
-        ).then((data) => {
+      : dispatch(addNewProduct(payloadData)).then((data) => {
           if (data?.payload?.success) {
             dispatch(fetchAllProducts());
             setOpenCreateProductsDialog(false);
             setImageFile(null);
+            setUploadedImageUrl("");
             setFormData(initialFormData);
-            toast({
-              title: "Product add successfully",
-            });
+            toast({ title: "Product added successfully" });
           }
         });
   }
@@ -85,22 +85,33 @@ function AdminProducts() {
     dispatch(deleteProduct(getCurrentProductId)).then((data) => {
       if (data?.payload?.success) {
         dispatch(fetchAllProducts());
+        toast({ title: "Product deleted successfully" });
       }
     });
   }
 
   function isFormValid() {
-    return Object.keys(formData)
-      .filter((currentKey) => currentKey !== "averageReview")
-      .map((key) => formData[key] !== "")
-      .every((item) => item);
+    const requiredFields = [
+      "title",
+      "description",
+      "category",
+      "brand",
+      "price",
+      "totalStock",
+    ];
+
+    const hasImage = Boolean(uploadedImageUrl || formData.image);
+
+    const allRequiredFilled = requiredFields.every(
+      (key) => formData[key] && formData[key].toString().trim() !== ""
+    );
+
+    return hasImage && allRequiredFilled && !imageLoadingState;
   }
 
   useEffect(() => {
     dispatch(fetchAllProducts());
   }, [dispatch]);
-
-  console.log(formData, "productList");
 
   return (
     <Fragment>
@@ -113,6 +124,7 @@ function AdminProducts() {
         {productList && productList.length > 0
           ? productList.map((productItem) => (
               <AdminProductTile
+                key={productItem._id}
                 setFormData={setFormData}
                 setOpenCreateProductsDialog={setOpenCreateProductsDialog}
                 setCurrentEditedId={setCurrentEditedId}
@@ -124,10 +136,14 @@ function AdminProducts() {
       </div>
       <Sheet
         open={openCreateProductsDialog}
-        onOpenChange={() => {
-          setOpenCreateProductsDialog(false);
-          setCurrentEditedId(null);
-          setFormData(initialFormData);
+        onOpenChange={(isOpen) => {
+          setOpenCreateProductsDialog(isOpen);
+          if (!isOpen) {
+            setCurrentEditedId(null);
+            setFormData(initialFormData);
+            setUploadedImageUrl("");
+            setImageFile(null);
+          }
         }}
       >
         <SheetContent side="right" className="overflow-auto">
@@ -140,7 +156,10 @@ function AdminProducts() {
             imageFile={imageFile}
             setImageFile={setImageFile}
             uploadedImageUrl={uploadedImageUrl}
-            setUploadedImageUrl={setUploadedImageUrl}
+            setUploadedImageUrl={(url) => {
+              setUploadedImageUrl(url);
+              setFormData((prev) => ({ ...prev, image: url }));
+            }}
             setImageLoadingState={setImageLoadingState}
             imageLoadingState={imageLoadingState}
             isEditMode={currentEditedId !== null}

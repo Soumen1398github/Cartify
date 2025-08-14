@@ -1,5 +1,6 @@
-const { imageUploadUtil } = require("../../helpers/cloudinary");
+// const { imageUploadUtil } = require("../../helpers/cloudinary");
 const Product = require("../../models/Product");
+const { imageUploadUtil } = require("../../helpers/cloudinary");
 
 const handleImageUpload = async (req, res) => {
   try {
@@ -9,7 +10,7 @@ const handleImageUpload = async (req, res) => {
 
     res.json({
       success: true,
-      result,
+      result: { url: result.secure_url }, // Correctly returning the secure URL
     });
   } catch (error) {
     console.log(error);
@@ -19,6 +20,8 @@ const handleImageUpload = async (req, res) => {
     });
   }
 };
+
+// ... (rest of the controller functions are fine as-is)
 
 //add a new product
 const addProduct = async (req, res) => {
